@@ -1,0 +1,513 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LineArt Studio - 사진을 라인아트로</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f6f6f6;
+  color: #222;
+  font-family: Arial, "Noto Sans KR", sans-serif;
+}
+
+header {
+  padding: 28px 20px;
+  text-align: center;
+  background: white;
+  border-bottom: 1px solid #eee;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 27px;
+  letter-spacing: -1px;
+}
+
+header p {
+  color: #888;
+  font-size: 13px;
+  margin: 9px 0 0;
+}
+
+.container {
+  max-width: 1050px;
+  margin: 35px auto;
+  padding: 0 20px;
+}
+
+.upload {
+  background: white;
+  border: 2px dashed #ccc;
+  border-radius: 15px;
+  text-align: center;
+  padding: 38px 15px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.upload:hover, .upload.drag {
+  border-color: #222;
+  background: #fafafa;
+}
+
+.upload .symbol {
+  font-size: 38px;
+  margin-bottom: 10px;
+}
+
+.upload h3 { margin: 5px; }
+
+.upload p {
+  color: #999;
+  font-size: 13px;
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 20px;
+  cursor: pointer;
+  font-weight: bold;
+  background: #222;
+  color: white;
+}
+
+button:hover { opacity: .8; }
+
+#fileInput { display: none; }
+
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 25px;
+}
+
+.panel {
+  background: white;
+  padding: 15px;
+  border-radius: 13px;
+  min-width: 0;
+}
+
+.panel h3 {
+  font-size: 15px;
+  margin: 0 0 13px;
+}
+
+.canvas-wrap {
+  width: 100%;
+  min-height: 250px;
+  background: #f5f5f5;
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.placeholder {
+  color: #aaa;
+  font-size: 13px;
+  padding: 50px 10px;
+  text-align: center;
+}
+
+.settings {
+  background: white;
+  padding: 22px;
+  border-radius: 13px;
+  margin-top: 20px;
+}
+
+.settings h3 { margin-top: 0; }
+
+.control {
+  margin: 20px 0;
+}
+
+.control label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+input[type=range] {
+  width: 100%;
+  accent-color: #222;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.download {
+  background: #222;
+  flex: 1;
+}
+
+.secondary {
+  background: #eee;
+  color: #222;
+}
+
+.note {
+  color: #999;
+  font-size: 12px;
+  text-align: center;
+  margin: 25px 0;
+}
+
+@media(max-width:650px) {
+  .workspace { grid-template-columns: 1fr; }
+  .container { margin-top: 20px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LINEART STUDIO</h1>
+  <p>사진을 아름다운 흑백 라인아트로 변환하세요.</p>
+</header>
+
+<main class="container">
+
+  <div class="upload" id="dropArea">
+    <div class="symbol">🖼️</div>
+    <h3>사진을 업로드하세요</h3>
+    <p>JPG, PNG, WEBP 지원 · 사진은 내 브라우저에서만 처리됩니다.</p>
+    <button type="button" onclick="document.getElementById('fileInput').click()">
+      사진 선택하기
+    </button>
+    <input type="file" id="fileInput" accept="image/*">
+  </div>
+
+  <div class="workspace">
+    <section class="panel">
+      <h3>원본 이미지</h3>
+      <div class="canvas-wrap" id="originalWrap">
+        <div class="placeholder">원본 사진이 여기에 표시됩니다.</div>
+        <canvas id="original" hidden></canvas>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3>라인아트 결과</h3>
+      <div class="canvas-wrap" id="resultWrap">
+        <div class="placeholder">변환 결과가 여기에 표시됩니다.</div>
+        <canvas id="result" hidden></canvas>
+      </div>
+    </section>
+  </div>
+
+  <section class="settings">
+    <h3>라인아트 설정</h3>
+
+    <div class="control">
+      <label>
+        <span>선의 섬세함</span>
+        <strong id="thresholdValue">65</strong>
+      </label>
+      <input type="range" id="threshold"
+        min="15" max="180" value="65">
+    </div>
+
+    <div class="control">
+      <label>
+        <span>선 굵기</span>
+        <strong id="thicknessValue">1</strong>
+      </label>
+      <input type="range" id="thickness"
+        min="0" max="3" value="1">
+    </div>
+
+    <div class="control">
+      <label>
+        <span>이미지 부드러움</span>
+        <strong id="smoothValue">1</strong>
+      </label>
+      <input type="range" id="smooth"
+        min="0" max="3" value="1">
+    </div>
+
+    <div class="actions">
+      <button class="secondary" id="reset">초기화</button>
+      <button class="download" id="download">
+        PNG 다운로드 ↓
+      </button>
+    </div>
+  </section>
+
+  <p class="note">
+    모든 이미지 처리는 사용자의 기기에서 이루어집니다. 서버 업로드 및 외부 API를 사용하지 않습니다.
+  </p>
+
+</main>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const original = document.getElementById('original');
+const result = document.getElementById('result');
+const originalCtx = original.getContext('2d', {
+  willReadFrequently: true
+});
+const resultCtx = result.getContext('2d', {
+  willReadFrequently: true
+});
+
+let imageLoaded = false;
+let originalImage = null;
+
+const controls = {
+  threshold: document.getElementById('threshold'),
+  thickness: document.getElementById('thickness'),
+  smooth: document.getElementById('smooth')
+};
+
+function showCanvas() {
+  original.hidden = false;
+  result.hidden = false;
+  document.querySelectorAll('.placeholder').forEach(el => {
+    el.style.display = 'none';
+  });
+}
+
+async function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    alert('이미지 파일을 선택해주세요.');
+    return;
+  }
+
+  try {
+    const bitmap = await createImageBitmap(file);
+
+    const maxSize = 1800;
+    const scale = Math.min(
+      1,
+      maxSize / Math.max(bitmap.width, bitmap.height)
+    );
+
+    const width = Math.round(bitmap.width * scale);
+    const height = Math.round(bitmap.height * scale);
+
+    original.width = result.width = width;
+    original.height = result.height = height;
+
+    originalCtx.clearRect(0, 0, width, height);
+    originalCtx.drawImage(bitmap, 0, 0, width, height);
+
+    originalImage = originalCtx.getImageData(
+      0, 0, width, height
+    );
+
+    bitmap.close();
+
+    imageLoaded = true;
+    showCanvas();
+    processImage();
+
+  } catch (error) {
+    alert('사진을 불러오지 못했습니다.');
+  }
+}
+
+fileInput.addEventListener('change', e => {
+  loadFile(e.target.files[0]);
+});
+
+// 드래그 앤 드롭
+const dropArea = document.getElementById('dropArea');
+
+dropArea.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropArea.classList.add('drag');
+});
+
+dropArea.addEventListener('dragleave', () => {
+  dropArea.classList.remove('drag');
+});
+
+dropArea.addEventListener('drop', e => {
+  e.preventDefault();
+  dropArea.classList.remove('drag');
+  loadFile(e.dataTransfer.files[0]);
+});
+
+// 라인아트 처리
+function processImage() {
+  if (!imageLoaded) return;
+
+  const width = original.width;
+  const height = original.height;
+  const source = originalImage.data;
+
+  const threshold = Number(controls.threshold.value);
+  const thickness = Number(controls.thickness.value);
+  const smooth = Number(controls.smooth.value);
+
+  // 원본을 흑백으로 변환
+  const gray = new Float32Array(width * height);
+
+  for (let i = 0; i < width * height; i++) {
+    const p = i * 4;
+    gray[i] =
+      source[p] * 0.299 +
+      source[p + 1] * 0.587 +
+      source[p + 2] * 0.114;
+  }
+
+  // 가장자리 검출을 위한 이미지 부드럽게 처리
+  const blurred = new Float32Array(width * height);
+
+  const kernel = smooth === 0 ? [1] :
+    smooth === 1 ? [1, 2, 1] :
+    smooth === 2 ? [1, 4, 6, 4, 1] :
+                   [1, 6, 15, 20, 15, 6, 1];
+
+  const radius = Math.floor(kernel.length / 2);
+  const divisor = kernel.reduce((a, b) => a + b, 0);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+
+      for (let k = -radius; k <= radius; k++) {
+        const xx = Math.max(0, Math.min(width - 1, x + k));
+        sum += gray[y * width + xx] *
+          kernel[k + radius];
+      }
+
+      blurred[y * width + x] = sum / divisor;
+    }
+  }
+
+  const edge = new Uint8Array(width * height);
+
+  // Sobel 윤곽선 검출
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+
+      const gx =
+        -blurred[i - width - 1] +
+         blurred[i - width + 1] -
+         2 * blurred[i - 1] +
+         2 * blurred[i + 1] -
+         blurred[i + width - 1] +
+         blurred[i + width + 1];
+
+      const gy =
+        -blurred[i - width - 1] -
+         2 * blurred[i - width] -
+         blurred[i - width + 1] +
+         blurred[i + width - 1] +
+         2 * blurred[i + width] +
+         blurred[i + width + 1];
+
+      const magnitude = Math.sqrt(gx * gx + gy * gy);
+
+      if (magnitude > threshold) {
+        edge[i] = 1;
+      }
+    }
+  }
+
+  // 선 굵기 조절
+  const thickened = new Uint8Array(width * height);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let found = false;
+
+      for (let dy = -thickness; dy <= thickness && !found; dy++) {
+        for (let dx = -thickness; dx <= thickness; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+
+          if (
+            xx >= 0 && xx < width &&
+            yy >= 0 && yy < height &&
+            edge[yy * width + xx]
+          ) {
+            found = true;
+            break;
+          }
+        }
+      }
+
+      thickened[y * width + x] = found ? 1 : 0;
+    }
+  }
+
+  // 흰 배경 + 검은 윤곽선
+  const output = resultCtx.createImageData(width, height);
+
+  for (let i = 0; i < width * height; i++) {
+    const value = thickened[i] ? 0 : 255;
+    const p = i * 4;
+
+    output.data[p] = value;
+    output.data[p + 1] = value;
+    output.data[p + 2] = value;
+    output.data[p + 3] = 255;
+  }
+
+  resultCtx.putImageData(output, 0, 0);
+}
+
+// 슬라이더 변경 시 자동 변환
+Object.entries(controls).forEach(([name, input]) => {
+  input.addEventListener('input', () => {
+    document.getElementById(name + 'Value').textContent =
+      input.value;
+    processImage();
+  });
+});
+
+// 설정 초기화
+document.getElementById('reset').addEventListener('click', () => {
+  controls.threshold.value = 65;
+  controls.thickness.value = 1;
+  controls.smooth.value = 1;
+
+  Object.entries(controls).forEach(([name, input]) => {
+    document.getElementById(name + 'Value').textContent =
+      input.value;
+  });
+
+  processImage();
+});
+
+// PNG 저장
+document.getElementById('download').addEventListener('click', () => {
+  if (!imageLoaded) {
+    alert('먼저 사진을 업로드해주세요.');
+    return;
+  }
+
+  const link = document.createElement('a');
+  link.download = 'my-lineart.png';
+  link.href = result.toDataURL('image/png');
+  link.click();
+});
+</script>
+
+</body>
+</html>
